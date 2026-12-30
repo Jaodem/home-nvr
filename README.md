@@ -1,0 +1,92 @@
+# Home NVR
+
+A lightweight, Dockerized local Network Video Recorder (NVR) and monitoring dashboard designed for low-resource Linux hardware (Debian/Ubuntu-based).
+
+Built to record continuous RTSP streams from IP cameras (e.g., TP-Link Tapo C100) with zero transcoding and minimal CPU overhead.
+
+## Architecture & Tech Stack
+
+- **Recorder (`recorder/`):** Bash + FFmpeg (`-c:v copy`, zero transcoding) on Alpine Linux ✅
+- **API (`api/`):** Python (FastAPI) + SQLite + `psutil` *(planned)*
+- **Frontend (`frontend/`):** React + Vite + TypeScript + Tailwind CSS *(planned)*
+- **Orchestration:** Docker & Docker Compose
+
+See [SPEC.md](SPEC.md) for the full technical specification and data contracts.
+
+## Project Structure
+
+```text
+home-nvr/
+├── .env.example
+├── .gitignore
+├── docker-compose.yml
+├── README.md
+├── SPEC.md
+└── recorder/
+    ├── Dockerfile
+    ├── record.sh
+    └── cleanup.sh
+```
+
+## Storage Layout & Retention Policy
+
+Recordings are stored on the host volume mapped to `/recordings` using the following layout:
+
+```text
+/recordings/{camera_name}/{YYYY-MM-DD}/{HH-MM-SS}.mp4
+```
+
+- **Segment duration:** Configurable via `SEGMENT_DURATION_SEC` (default: `900` seconds / 15 minutes).
+- **Retention policy:** A background monitor (`cleanup.sh`) checks disk usage every 5 minutes. When usage exceeds `MAX_DISK_USAGE_PERCENT` (default: `80%`), the oldest `.mp4` files are removed chronologically until usage drops below the threshold.
+- **Midnight rollover:** Today's and tomorrow's date directories are pre-created so FFmpeg `-strftime 1` does not fail when crossing `00:00:00`.
+
+## Quick Start (Level 1: Recorder)
+
+1. **Create your environment file:**
+   ```bash
+   cp .env.example .env
+   ```
+
+2. **Configure `.env`:**
+   Set your host storage path, segment duration, and RTSP camera streams (`CAM_01_*`, `CAM_02_*`, etc.):
+   ```env
+   RECORDINGS_PATH=/mnt/usb_nvr/recordings
+   MAX_DISK_USAGE_PERCENT=80
+   SEGMENT_DURATION_SEC=900
+
+   CAM_01_NAME=cam_01
+   CAM_01_RTSP_URL=rtsp://user:password@192.168.1.201:554/stream1
+
+   CAM_02_NAME=cam_02
+   CAM_02_RTSP_URL=rtsp://user:password@192.168.1.202:554/stream1
+   ```
+
+   > **Note on special characters:** If your camera password contains `$`, URL-encode it as `%24` so Docker Compose and Bash do not treat it as a variable.
+
+3. **Build and start the recorder:**
+   ```bash
+   docker compose up --build -d
+   ```
+
+4. **Check logs:**
+   ```bash
+   docker compose logs -f recorder
+   ```
+
+5. **Stop the service:**
+   ```bash
+   docker compose down
+   ```
+
+## Implementation Notes
+
+- **TCP transport (`-rtsp_transport tcp`):** Used to avoid packet loss and artifacts common with UDP over Wi-Fi.
+- **Audio dropped (`-an`):** TP-Link Tapo C100 streams send `pcm_alaw` (G.711) audio, which is not supported inside `.mp4` containers without transcoding.
+- **Timestamp handling (`-fflags +genpts -use_wallclock_as_timestamps 1`):** Regenerates presentation timestamps from the system clock to avoid `Non-monotonic DTS` warnings from IP cameras.
+- **Timezone:** Container timezone is set via `TZ` in `docker-compose.yml` (`America/Argentina/Tucuman`) so folder and file names match local time.
+
+## Roadmap
+
+- [x] **Level 1 (`recorder/`):** Alpine FFmpeg RTSP recorder, auto-reconnect, midnight rollover, disk retention monitor.
+- [ ] **Level 2 (`api/`):** FastAPI backend with system metrics and clip indexing/streaming.
+- [ ] **Level 3 (`frontend/`):** React + TypeScript monitoring dashboard.
