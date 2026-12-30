@@ -13,6 +13,7 @@ recordings/
 __pycache__/
 *.py[cod]
 .venv/
+pyrightconfig.json
 
 # Node / Frontend
 node_modules/

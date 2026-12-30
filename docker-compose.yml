@@ -11,3 +11,22 @@ services:
       - TZ=America/Argentina/Tucuman
     volumes:
       - ${RECORDINGS_PATH:-./recordings}:/recordings
+
+  api:
+    build:
+      context: ./api
+      dockerfile: Dockerfile
+    container_name: home-nvr-api
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      - TZ=America/Argentina/Tucuman
+      - RECORDINGS_DIR=/recordings
+    ports:
+      - "${API_PORT:-8000}:8000"
+    volumes:
+      - ${RECORDINGS_PATH:-./recordings}:/recordings:ro
+      - ./api/data:/app/data
+    depends_on:
+      - recorder
