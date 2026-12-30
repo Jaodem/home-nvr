@@ -1,0 +1,11 @@
+services:
+  recorder:
+    build:
+      context: ./recorder
+      dockerfile: Dockerfile
+    container_name: home-nvr-recorder
+    restart: unless-stopped
+    env_file:
+      - .env
+    volumes:
+      - ${RECORDINGS_PATH:-./recordings}:/recordings
