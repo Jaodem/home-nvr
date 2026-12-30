@@ -7,5 +7,7 @@ services:
     restart: unless-stopped
     env_file:
       - .env
+    environment:
+      - TZ=America/Argentina/Tucuman
     volumes:
       - ${RECORDINGS_PATH:-./recordings}:/recordings

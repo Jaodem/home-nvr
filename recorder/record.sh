@@ -32,10 +32,12 @@ record_camera() {
 
         echo "[recorder:${cam_name}] Connecting to RTSP stream..."
         ffmpeg -hide_banner -loglevel warning \
+            -fflags +genpts \
+            -use_wallclock_as_timestamps 1 \
             -rtsp_transport tcp \
             -i "$rtsp_url" \
-            -c copy \
-            -map 0:v -map 0:a? \
+            -c:v copy \
+            -an \
             -f segment \
             -segment_time "$SEGMENT_DURATION_SEC" \
             -segment_format mp4 \
