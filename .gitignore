@@ -1,0 +1,26 @@
+# Environment variables & secrets
+.env
+*.local
+
+# Recordings & local data
+recordings/
+*.mp4
+*.mkv
+*.db
+*.sqlite3
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+
+# Node / Frontend
+node_modules/
+dist/
+.vite/
+
+# OS & Editors
+.DS_Store
+Thumbs.db
+.zed/
+.vscode/
