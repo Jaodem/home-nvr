@@ -7,7 +7,7 @@ Built to record continuous RTSP streams from IP cameras (e.g., TP-Link Tapo C100
 ## Architecture & Tech Stack
 
 - **Recorder (`recorder/`):** Bash + FFmpeg (`-c:v copy`, zero transcoding) on Alpine Linux ✅
-- **API (`api/`):** Python (FastAPI) + SQLite + `psutil` *(planned)*
+- **API (`api/`):** Python (FastAPI) + SQLite + `psutil` ✅
 - **Frontend (`frontend/`):** React + Vite + TypeScript + Tailwind CSS *(planned)*
 - **Orchestration:** Docker & Docker Compose
 
@@ -22,10 +22,19 @@ home-nvr/
 ├── docker-compose.yml
 ├── README.md
 ├── SPEC.md
+├── api/
+│   ├── Dockerfile
+│   ├── requirements.txt
+│   └── app/
+│       ├── __init__.py
+│       ├── config.py
+│       ├── database.py
+│       ├── main.py
+│       └── services.py
 └── recorder/
+    ├── cleanup.sh
     ├── Dockerfile
-    ├── record.sh
-    └── cleanup.sh
+    └── record.sh
 ```
 
 ## Storage Layout & Retention Policy
@@ -40,7 +49,7 @@ Recordings are stored on the host volume mapped to `/recordings` using the follo
 - **Retention policy:** A background monitor (`cleanup.sh`) checks disk usage every 5 minutes. When usage exceeds `MAX_DISK_USAGE_PERCENT` (default: `80%`), the oldest `.mp4` files are removed chronologically until usage drops below the threshold.
 - **Midnight rollover:** Today's and tomorrow's date directories are pre-created so FFmpeg `-strftime 1` does not fail when crossing `00:00:00`.
 
-## Quick Start (Level 1: Recorder)
+## Quick Start
 
 1. **Create your environment file:**
    ```bash
@@ -59,11 +68,14 @@ Recordings are stored on the host volume mapped to `/recordings` using the follo
 
    CAM_02_NAME=cam_02
    CAM_02_RTSP_URL=rtsp://user:password@192.168.1.202:554/stream1
+
+   API_PORT=8000
+   DATABASE_URL=sqlite:///./data/nvr.db
    ```
 
    > **Note on special characters:** If your camera password contains `$`, URL-encode it as `%24` so Docker Compose and Bash do not treat it as a variable.
 
-3. **Build and start the recorder:**
+3. **Build and start the recorder and API:**
    ```bash
    docker compose up --build -d
    ```
@@ -71,12 +83,22 @@ Recordings are stored on the host volume mapped to `/recordings` using the follo
 4. **Check logs:**
    ```bash
    docker compose logs -f recorder
+   docker compose logs -f api
    ```
 
 5. **Stop the service:**
    ```bash
    docker compose down
    ```
+
+## API Endpoints
+
+Once running, the API is available at `http://localhost:8000` (or the port configured in `API_PORT`):
+
+- `GET /api/health` — System metrics (CPU, RAM, `/recordings` disk usage) and recorder activity status.
+- `GET /api/cameras` — List of configured and discovered cameras with their latest recording timestamp.
+- `GET /api/recordings` — Filterable list of `.mp4` clips (`?camera=...&date=...`). Automatically ignores pre-created empty folders.
+- `GET /api/recordings/{camera}/{date}/{filename}` — Stream or download a specific `.mp4` clip (append `?download=true` to force download).
 
 ## Implementation Notes
 
@@ -88,5 +110,5 @@ Recordings are stored on the host volume mapped to `/recordings` using the follo
 ## Roadmap
 
 - [x] **Level 1 (`recorder/`):** Alpine FFmpeg RTSP recorder, auto-reconnect, midnight rollover, disk retention monitor.
-- [ ] **Level 2 (`api/`):** FastAPI backend with system metrics and clip indexing/streaming.
+- [x] **Level 2 (`api/`):** FastAPI backend with system metrics and clip indexing/streaming.
 - [ ] **Level 3 (`frontend/`):** React + TypeScript monitoring dashboard.
