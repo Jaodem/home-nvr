@@ -24,6 +24,8 @@ record_camera() {
     local cam_name="$1"
     local rtsp_url="$2"
     local cam_dir="${RECORDINGS_DIR}/${cam_name}"
+    local mtx_path="${cam_name//_/}"
+    local aac_publish_url="rtsp://${MEDIAMTX_RTSP_HOST}/${mtx_path}_aac"
 
     mkdir -p "$cam_dir"
     echo "[recorder:${cam_name}] Starting stream loop (segment=${SEGMENT_DURATION_SEC}s)"
@@ -33,21 +35,37 @@ record_camera() {
         mkdir -p "${cam_dir}/$(date +%Y-%m-%d)" "${cam_dir}/$(date -d tomorrow +%Y-%m-%d)"
 
         echo "[recorder:${cam_name}] Connecting to RTSP stream..."
-        ffmpeg -hide_banner -loglevel warning \
-            -fflags +genpts \
-            -use_wallclock_as_timestamps 1 \
-            -rtsp_transport tcp \
-            -i "$rtsp_url" \
-            -c:v copy \
-            -an \
-            -f segment \
-            -segment_time "$SEGMENT_DURATION_SEC" \
-            -segment_format mp4 \
-            -segment_atclocktime 1 \
-            -reset_timestamps 1 \
-            -strftime 1 \
-            "${cam_dir}/%Y-%m-%d/%H-%M-%S.mp4" \
-            || echo "[recorder:${cam_name}] FFmpeg exited with status $?"
+        if [ "$USE_MEDIAMTX" = "true" ]; then
+            ffmpeg -hide_banner -loglevel warning \
+                -fflags +genpts \
+                -use_wallclock_as_timestamps 1 \
+                -rtsp_transport tcp \
+                -i "$rtsp_url" \
+                -map 0:v:0 -map 0:a:0 \
+                -c:v copy \
+                -c:a aac \
+                -b:a 64k \
+                -f tee \
+                "[f=segment:segment_time=${SEGMENT_DURATION_SEC}:segment_format=mp4:segment_atclocktime=1:reset_timestamps=1:strftime=1]${cam_dir}/%Y-%m-%d/%H-%M-%S.mp4|[f=rtsp:rtsp_transport=tcp]${aac_publish_url}" \
+                || echo "[recorder:${cam_name}] FFmpeg exited with status $?"
+        else
+            ffmpeg -hide_banner -loglevel warning \
+                -fflags +genpts \
+                -use_wallclock_as_timestamps 1 \
+                -rtsp_transport tcp \
+                -i "$rtsp_url" \
+                -c:v copy \
+                -c:a aac \
+                -b:a 64k \
+                -f segment \
+                -segment_time "$SEGMENT_DURATION_SEC" \
+                -segment_format mp4 \
+                -segment_atclocktime 1 \
+                -reset_timestamps 1 \
+                -strftime 1 \
+                "${cam_dir}/%Y-%m-%d/%H-%M-%S.mp4" \
+                || echo "[recorder:${cam_name}] FFmpeg exited with status $?"
+        fi
 
         echo "[recorder:${cam_name}] Stream disconnected. Reconnecting in ${RECONNECT_DELAY_SECONDS}s..."
         sleep "$RECONNECT_DELAY_SECONDS"
