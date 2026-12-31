@@ -1,4 +1,19 @@
 services:
+  mediamtx:
+    image: bluenviron/mediamtx:latest
+    container_name: home-nvr-mediamtx
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      - TZ=America/Argentina/Tucuman
+      - MTX_PATHS_CAM01_SOURCE=${CAM_01_RTSP_URL}
+      - MTX_PATHS_CAM01_SOURCEONDEMAND=no
+      - MTX_PATHS_CAM02_SOURCE=${CAM_02_RTSP_URL}
+      - MTX_PATHS_CAM02_SOURCEONDEMAND=no
+    volumes:
+      - ./mediamtx/mediamtx.yml:/mediamtx.yml:ro
+
   recorder:
     build:
       context: ./recorder
@@ -9,8 +24,12 @@ services:
       - .env
     environment:
       - TZ=America/Argentina/Tucuman
+      - USE_MEDIAMTX=true
+      - MEDIAMTX_RTSP_HOST=mediamtx:8554
     volumes:
       - ${RECORDINGS_PATH:-./recordings}:/recordings
+    depends_on:
+      - mediamtx
 
   api:
     build:
@@ -39,3 +58,4 @@ services:
       - "${FRONTEND_PORT:-3000}:80"
     depends_on:
       - api
+      - mediamtx
