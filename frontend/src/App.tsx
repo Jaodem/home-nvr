@@ -6,6 +6,7 @@ import { RecordingsFilter } from "./components/RecordingsFilter";
 import { RecordingsList } from "./components/RecordingsList";
 import { VideoPlayerModal } from "./components/VideoPlayerModal";
 import type { CameraStatus, HealthResponse, RecordingItem } from "./types";
+import { LiveView } from "./components/LiveView";
 
 const HEALTH_REFRESH_MS = 15000;
 
@@ -135,6 +136,8 @@ export default function App() {
           selectedCamera={selectedCamera}
           onSelectCamera={setSelectedCamera}
         />
+
+        <LiveView cameras={cameras} />
 
         <section className="space-y-3">
           <h2 className="text-sm font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
