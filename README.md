@@ -2,12 +2,12 @@
 
 A lightweight, Dockerized local Network Video Recorder (NVR) and monitoring dashboard designed for low-resource Linux hardware (Debian/Ubuntu-based).
 
-Built to record continuous RTSP streams from IP cameras (e.g., TP-Link Tapo C100) with zero transcoding and minimal CPU overhead.
+Built to record continuous RTSP streams from IP cameras (e.g., TP-Link Tapo C100) with zero video transcoding (`-c:v copy`), lightweight G.711-to-AAC audio transcoding, and minimal CPU overhead.
 
 ## Architecture & Tech Stack
 
-- **Recorder (`recorder/`):** Bash + FFmpeg (`-c:v copy`, zero transcoding) on Alpine Linux ✅
-- **Streaming Proxy (`mediamtx/`):** MediaMTX (single RTSP ingest per camera, Low-Latency HLS output, zero transcoding) ✅
+- **Recorder (`recorder/`):** Bash + FFmpeg (`-c:v copy`, `-c:a aac -b:a 64k`, tee muxer) on Alpine Linux ✅
+- **Streaming Proxy (`mediamtx/`):** MediaMTX (single RTSP ingest per camera, `_aac` relay paths, Low-Latency HLS output) ✅
 - **API (`api/`):** Python (FastAPI) + SQLite + `psutil` ✅
 - **Frontend (`frontend/`):** React + Vite + TypeScript + Tailwind CSS + `hls.js` (Nginx reverse proxy) ✅
 - **Orchestration:** Docker & Docker Compose
@@ -145,15 +145,15 @@ Both `api` and `mediamtx` stay internal to the Docker network and are proxied by
 
 ### Live Stream Proxy (`/live/`)
 
-- `GET /live/{stream_path}/index.m3u8` — Low-Latency HLS playlist proxied by Nginx to MediaMTX (`http://mediamtx:8888/`). Underscores are stripped from camera names for internal MediaMTX paths (e.g., `cam_01` → `/live/cam01/index.m3u8`).
+- `GET /live/{stream_path}_aac/index.m3u8` — Low-Latency HLS playlist (H.264 + AAC) proxied by Nginx to MediaMTX (`http://mediamtx:8888/`). Underscores are stripped from camera names and `_aac` is appended for the transcoded relay paths (e.g., `cam_01` → `/live/cam01_aac/index.m3u8`).
 
 ## Implementation Notes
 
 - **Single RTSP ingest via MediaMTX:** MediaMTX connects once to each IP camera so both `recorder` (`USE_MEDIAMTX=true` → `rtsp://mediamtx:8554/{stream_path}`) and the browser share the same feed without opening duplicate RTSP sessions. Unused protocols (`rtmp`, `webrtc`, `srt`, `moq`, `api`) are disabled to save resources.
 - **MediaMTX path naming (`cam_01` → `cam01`):** Camera names keep underscores in `.env`, `/recordings/`, `api/`, and the UI, while MediaMTX strips underscores internally so `MTX_PATHS_*` environment variables work cleanly without storing camera credentials inside `mediamtx/mediamtx.yml`.
-- **Low-Latency HLS (`hls.js`):** Configured with `hlsVariant: lowLatency`, `hlsSegmentCount: 7`, `hlsSegmentDuration: 1s`, and `hlsPartDuration: 200ms` (zero transcoding, H.264 passthrough). The `LiveView` component uses `hls.js` with native HLS fallback for Safari.
+- **Low-Latency HLS (`hls.js`):** Configured with `hlsVariant: lowLatency`, `hlsSegmentCount: 7`, `hlsSegmentDuration: 1s`, and `hlsPartDuration: 200ms` (H.264 passthrough + AAC audio from _aac relay paths). The `LiveView` component uses `hls.js` with native HLS fallback for Safari.
 - **TCP transport (`-rtsp_transport tcp`):** Used to avoid packet loss and artifacts common with UDP over Wi-Fi.
-- **Video-only output:** TP-Link Tapo C100 streams send `pcm_alaw` (G.711) audio, which is unsupported inside `.mp4` and HLS containers without transcoding. `recorder` drops audio with `-an` and MediaMTX's HLS muxer skips the G.711 track.
+- **Audio transcoding (`G.711` → `AAC`):** TP-Link Tapo C100 streams send `pcm_alaw` (8000 Hz, mono), which is unsupported inside `.mp4` and HLS containers. `recorder` reads each camera feed once from MediaMTX, copies video (`-c:v copy`), transcodes audio once (`-c:a aac -b:a 64k`), and uses FFmpeg's `-f tee` muxer to write segmented `.mp4` clips and publish `rtsp://mediamtx:8554/{stream_path}_aac` simultaneously without opening duplicate RTSP connections to the cameras.
 - **Timestamp handling (`-fflags +genpts -use_wallclock_as_timestamps 1`):** Regenerates presentation timestamps from the system clock to avoid `Non-monotonic DTS` warnings from IP cameras.
 - **Timezone:** Container timezone is set via `TZ` in `docker-compose.yml` (`America/Argentina/Tucuman`) so folder and file names match local time.
 - **Nginx reverse proxy (`frontend/nginx.conf`):** Proxies `/api/` to `http://api:8000` (`proxy_buffering off`) and `/live/` to `http://mediamtx:8888/` (`proxy_buffering off`, `proxy_cache off`, `proxy_redirect / /live/;`, and `absolute_redirect off;` to preserve relative redirects and the exposed port during MediaMTX's `cookieCheck` 302 redirect).
@@ -164,7 +164,7 @@ Both `api` and `mediamtx` stay internal to the Docker network and are proxied by
 - [x] **Level 2 (`api/`):** FastAPI backend with system metrics and clip indexing/streaming.
 - [x] **Level 3 (`frontend/`):** React + TypeScript monitoring dashboard.
 - [x] **Level 4 (Live View):** MediaMTX single RTSP ingest, Low-Latency HLS proxied via Nginx, and `hls.js` live view panel.
-- [ ] **Level 5 (Audio):** Transcode G.711 audio to AAC for recordings and live view.
+- [x] **Level 5 (Audio):** Transcode G.711 audio to AAC once via FFmpeg `tee` muxer for both recordings and live view.
 
 ## License
 
