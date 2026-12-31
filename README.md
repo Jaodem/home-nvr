@@ -13,6 +13,12 @@ Built to record continuous RTSP streams from IP cameras (e.g., TP-Link Tapo C100
 
 See [SPEC.md](SPEC.md) for the full technical specification and data contracts.
 
+## Screenshots
+
+| Dark Mode | Light Mode |
+| --- | --- |
+| ![Dashboard Dark Mode](screenshots/dashboard-dark.png) | ![Dashboard Light Mode](screenshots/dashboard-light.png) |
+
 ## Project Structure
 
 ```text
@@ -20,6 +26,7 @@ home-nvr/
 ├── .env.example
 ├── .gitignore
 ├── docker-compose.yml
+├── LICENSE
 ├── README.md
 ├── SPEC.md
 ├── api/
@@ -53,10 +60,13 @@ home-nvr/
 │           ├── RecordingsFilter.tsx
 │           ├── RecordingsList.tsx
 │           └── VideoPlayerModal.tsx
-└── recorder/
-    ├── cleanup.sh
-    ├── Dockerfile
-    └── record.sh
+├── recorder/
+│   ├── cleanup.sh
+│   ├── Dockerfile
+│   └── record.sh
+└── screenshots/
+    ├── dashboard-dark.png
+    └── dashboard-light.png
 ```
 
 ## Storage Layout & Retention Policy
@@ -119,7 +129,7 @@ Recordings are stored on the host volume mapped to `/recordings` using the follo
 ## API Endpoints
 
 Once running, open the dashboard at `http://localhost:3000` (or the port configured in `FRONTEND_PORT`).
-Once running, the API is available at `http://localhost:8000` (or the port configured in `API_PORT`):
+The API is kept internal to the Docker network and proxied by Nginx under `/api/`:
 
 - `GET /api/health` — System metrics (CPU, RAM, `/recordings` disk usage) and recorder activity status.
 - `GET /api/cameras` — List of configured and discovered cameras with their latest recording timestamp.
@@ -139,3 +149,7 @@ Once running, the API is available at `http://localhost:8000` (or the port confi
 - [x] **Level 1 (`recorder/`):** Alpine FFmpeg RTSP recorder, auto-reconnect, midnight rollover, disk retention monitor.
 - [x] **Level 2 (`api/`):** FastAPI backend with system metrics and clip indexing/streaming.
 - [x] **Level 3 (`frontend/`):** React + TypeScript monitoring dashboard.
+
+## License
+
+This project is licensed under the [MIT License](LICENSE).
