@@ -8,7 +8,7 @@ Built to record continuous RTSP streams from IP cameras (e.g., TP-Link Tapo C100
 
 - **Recorder (`recorder/`):** Bash + FFmpeg (`-c:v copy`, zero transcoding) on Alpine Linux ✅
 - **API (`api/`):** Python (FastAPI) + SQLite + `psutil` ✅
-- **Frontend (`frontend/`):** React + Vite + TypeScript + Tailwind CSS *(planned)*
+- **Frontend (`frontend/`):** React + Vite + TypeScript + Tailwind CSS (Nginx reverse proxy) ✅
 - **Orchestration:** Docker & Docker Compose
 
 See [SPEC.md](SPEC.md) for the full technical specification and data contracts.
@@ -31,6 +31,28 @@ home-nvr/
 │       ├── database.py
 │       ├── main.py
 │       └── services.py
+├── frontend/
+│   ├── .dockerignore
+│   ├── Dockerfile
+│   ├── index.html
+│   ├── nginx.conf
+│   ├── package.json
+│   ├── package-lock.json
+│   ├── tsconfig.json
+│   ├── vite.config.ts
+│   └── src/
+│       ├── api.ts
+│       ├── App.tsx
+│       ├── index.css
+│       ├── main.tsx
+│       ├── types.ts
+│       ├── utils.ts
+│       └── components/
+│           ├── CameraList.tsx
+│           ├── HealthCards.tsx
+│           ├── RecordingsFilter.tsx
+│           ├── RecordingsList.tsx
+│           └── VideoPlayerModal.tsx
 └── recorder/
     ├── cleanup.sh
     ├── Dockerfile
@@ -71,11 +93,13 @@ Recordings are stored on the host volume mapped to `/recordings` using the follo
 
    API_PORT=8000
    DATABASE_URL=sqlite:///./data/nvr.db
+
+   FRONTEND_PORT=3000
    ```
 
    > **Note on special characters:** If your camera password contains `$`, URL-encode it as `%24` so Docker Compose and Bash do not treat it as a variable.
 
-3. **Build and start the recorder and API:**
+3. **Build and start the stack:**
    ```bash
    docker compose up --build -d
    ```
@@ -84,6 +108,7 @@ Recordings are stored on the host volume mapped to `/recordings` using the follo
    ```bash
    docker compose logs -f recorder
    docker compose logs -f api
+   docker compose logs -f frontend
    ```
 
 5. **Stop the service:**
@@ -93,6 +118,7 @@ Recordings are stored on the host volume mapped to `/recordings` using the follo
 
 ## API Endpoints
 
+Once running, open the dashboard at `http://localhost:3000` (or the port configured in `FRONTEND_PORT`).
 Once running, the API is available at `http://localhost:8000` (or the port configured in `API_PORT`):
 
 - `GET /api/health` — System metrics (CPU, RAM, `/recordings` disk usage) and recorder activity status.
@@ -106,9 +132,10 @@ Once running, the API is available at `http://localhost:8000` (or the port confi
 - **Audio dropped (`-an`):** TP-Link Tapo C100 streams send `pcm_alaw` (G.711) audio, which is not supported inside `.mp4` containers without transcoding.
 - **Timestamp handling (`-fflags +genpts -use_wallclock_as_timestamps 1`):** Regenerates presentation timestamps from the system clock to avoid `Non-monotonic DTS` warnings from IP cameras.
 - **Timezone:** Container timezone is set via `TZ` in `docker-compose.yml` (`America/Argentina/Tucuman`) so folder and file names match local time.
+- **Nginx reverse proxy (`frontend/nginx.conf`):** Proxies `/api/` requests to the `api` container with `proxy_buffering off` so the frontend uses relative URLs and `.mp4` streaming works from any device on the local network.
 
 ## Roadmap
 
 - [x] **Level 1 (`recorder/`):** Alpine FFmpeg RTSP recorder, auto-reconnect, midnight rollover, disk retention monitor.
 - [x] **Level 2 (`api/`):** FastAPI backend with system metrics and clip indexing/streaming.
-- [ ] **Level 3 (`frontend/`):** React + TypeScript monitoring dashboard.
+- [x] **Level 3 (`frontend/`):** React + TypeScript monitoring dashboard.
