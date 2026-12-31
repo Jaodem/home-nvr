@@ -13,7 +13,7 @@ function LiveStreamCard({ cameraName }: LiveStreamCardProps) {
   const [status, setStatus] = useState<StreamState>("connecting");
   const [retryKey, setRetryKey] = useState(0);
 
-  const streamPath = cameraName.replace(/_/g, "");
+  const streamPath = `${cameraName.replace(/_/g, "")}_aac`;
   const streamUrl = `/live/${encodeURIComponent(streamPath)}/index.m3u8`;
 
   useEffect(() => {

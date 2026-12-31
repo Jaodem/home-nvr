@@ -4,8 +4,8 @@
 A lightweight, Dockerized local Network Video Recorder (NVR) and monitoring dashboard designed for low-resource Linux hardware (Debian/Ubuntu-based).
 
 ## 2. Tech Stack
-- **Recorder:** Bash + FFmpeg (`-c copy`, zero transcoding) on Alpine Linux
-- **Streaming Proxy:** MediaMTX (single RTSP ingest per camera, Low-Latency HLS output, zero transcoding)
+- **Recorder:** Bash + FFmpeg (`-c:v copy` video passthrough, `-c:a aac` audio transcode) on Alpine Linux
+- **Streaming Proxy:** MediaMTX (single RTSP ingest per camera, `_aac` relay paths for audio, Low-Latency HLS output)
 - **API:** Python (FastAPI) + SQLite + `psutil`
 - **Frontend:** React + Vite + TypeScript + Tailwind CSS
 - **Orchestration:** Docker & Docker Compose
@@ -28,4 +28,4 @@ When disk usage on `/recordings` exceeds `MAX_DISK_USAGE_PERCENT` (default: 80%)
 - `GET /api/recordings/{camera}/{date}/{filename}` — Stream or download a specific `.mp4` clip
 
 ### 3.4 Live Stream Proxy (MediaMTX -> Nginx -> Frontend)
-- `GET /live/{camera_name}/index.m3u8` — Low-Latency HLS playlist proxied by Nginx to MediaMTX (`http://mediamtx:8888/`)
+- `GET /live/{stream_path}_aac/index.m3u8` — Low-Latency HLS playlist (H.264 + AAC) proxied by Nginx to MediaMTX (`http://mediamtx:8888/`).

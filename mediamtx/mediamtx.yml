@@ -24,3 +24,5 @@ paths:
     sourceOnDemand: no
   cam02:
     sourceOnDemand: no
+  cam01_aac: {}
+  cam02_aac: {}
