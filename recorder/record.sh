@@ -4,6 +4,8 @@ set -euo pipefail
 RECORDINGS_DIR="/recordings"
 SEGMENT_DURATION_SEC="${SEGMENT_DURATION_SEC:-900}"
 RECONNECT_DELAY_SECONDS=5
+USE_MEDIAMTX="${USE_MEDIAMTX:-false}"
+MEDIAMTX_RTSP_HOST="${MEDIAMTX_RTSP_HOST:-mediamtx:8554}"
 
 PIDS=()
 
@@ -70,7 +72,15 @@ for name_var in $(compgen -v | grep -E '^CAM_[0-9]+_NAME$' | sort); do
         continue
     fi
 
-    record_camera "$cam_name" "$rtsp_url" &
+    if [ "$USE_MEDIAMTX" = "true" ]; then
+        mtx_path="${cam_name//_/}"
+        source_url="rtsp://${MEDIAMTX_RTSP_HOST}/${mtx_path}"
+        echo "[recorder:${cam_name}] Using MediaMTX relay: ${source_url}"
+    else
+        source_url="$rtsp_url"
+    fi
+
+    record_camera "$cam_name" "$source_url" &
     PIDS+=($!)
     FOUND_CAMERAS=$((FOUND_CAMERAS + 1))
 done
