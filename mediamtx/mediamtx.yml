@@ -22,7 +22,9 @@ hlsPartDuration: 200ms
 paths:
   cam01:
     sourceOnDemand: no
+    rtspTransport: tcp
   cam02:
     sourceOnDemand: no
+    rtspTransport: tcp
   cam01_aac: {}
   cam02_aac: {}
